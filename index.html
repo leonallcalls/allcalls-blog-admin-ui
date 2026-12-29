@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>AllCalls · Article Studio</title>
+    <link rel="icon" href="assets-favicon-32.png" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <header id="bar">
+      <button id="home" aria-label="Article library">
+        <img src="assets-allcalls.png" width="128" alt="AllCalls" /><span
+          >Studio</span
+        >
+      </button>
+      <div id="modes" hidden>
+        <button id="edit">Write</button><button id="preview">Preview</button>
+      </div>
+      <div class="right">
+        <small id="state" role="status"></small
+        ><button
+          id="account"
+          aria-label="Switch demo role"
+          title="Switch demo role"
+        ></button>
+      </div>
+    </header>
+    <main id="library" hidden>
+      <div class="row intro">
+        <div>
+          <small class="kicker">EDITORIAL DESK</small>
+          <h1>Articles</h1>
+        </div>
+        <button class="primary" id="new"><b>＋</b> New article</button>
+      </div>
+      <div class="row filters">
+        <div id="tabs"></div>
+        <input
+          type="search"
+          id="search"
+          placeholder="Search articles…"
+          aria-label="Search articles"
+        />
+      </div>
+      <section id="results"></section>
+    </main>
+    <section id="writer" hidden>
+      <div class="row actions">
+        <button id="back">← &nbsp; Articles</button>
+        <div class="right">
+          <button id="details">Details</button
+          ><button class="primary" id="review"></button>
+        </div>
+      </div>
+      <main id="sheet">
+        <div class="row meta">
+          <input
+            id="category"
+            list="topics"
+            placeholder="Add a category"
+            aria-label="Category"
+          /><datalist id="topics"></datalist><small id="count"></small>
+        </div>
+        <textarea
+          id="title"
+          rows="1"
+          placeholder="Your headline"
+          aria-label="Article title"
+        ></textarea>
+        <div class="byline">
+          By <input id="author" aria-label="Byline" placeholder="Author" />
+          <input id="date" type="date" aria-label="Publication date" />
+        </div>
+        <button id="cover">
+          <img id="photo" alt="" /><span id="change">Change cover</span>
+        </button>
+        <div id="tools" role="toolbar" aria-label="Text formatting">
+          <button data-cmd="formatBlock" data-value="p" title="Paragraph">
+            ¶
+          </button>
+          <button data-cmd="formatBlock" data-value="h2" title="Heading">
+            H2
+          </button>
+          <button data-cmd="formatBlock" data-value="h3" title="Subheading">
+            H3
+          </button>
+          <i></i><button data-cmd="bold" title="Bold"><b>B</b></button
+          ><button data-cmd="italic" title="Italic"><em>I</em></button>
+          <button data-cmd="insertUnorderedList" title="Bullets">• List</button
+          ><button data-cmd="insertOrderedList" title="Numbered list">
+            1.
+          </button>
+          <i></i><button id="link">Link</button
+          ><button id="image">Image</button>
+        </div>
+        <div
+          id="copy"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Article body"
+          data-empty="Start writing here…"
+        ></div>
+      </main>
+    </section>
+    <section id="reader" hidden>
+      <div class="row actions">
+        <button id="return">← &nbsp; Write</button
+        ><button id="size">Phone view</button
+        ><button id="export" class="primary">Save HTML</button>
+      </div>
+      <iframe id="page" sandbox="" title="Article preview"></iframe>
+    </section>
+    <dialog id="modal">
+      <form id="form">
+        <div class="row">
+          <h2 id="heading"></h2>
+          <button type="button" id="close" aria-label="Close">×</button>
+        </div>
+        <div id="fields"></div>
+        <p id="error" role="alert"></p>
+        <button class="primary" id="submit"></button>
+      </form>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <script src="archive.js"></script>
+
+    <script src="studio.js"></script>
+  </body>
+</html>

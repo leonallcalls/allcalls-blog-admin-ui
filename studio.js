@@ -1,0 +1,768 @@
+"use strict";
+const $ = (id) => document.getElementById(id),
+  body = $("copy");
+const esc = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const dateText = (d) =>
+  d
+    ? new Date(d + "T12:00").toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "No date";
+const fields = ["category", "title", "author", "date"];
+let me,
+  db,
+  docs = [],
+  doc,
+  tab = "All",
+  mode,
+  dirty = false,
+  wait,
+  notice,
+  chain = Promise.resolve(true),
+  generation = 0,
+  position = 0;
+const admin = () => me?.role === "admin";
+function say(text) {
+  $("toast").hidden = false;
+  $("toast").textContent = text;
+  clearTimeout(notice);
+  notice = setTimeout(() => ($("toast").hidden = true), 3600);
+}
+function flip(fn) {
+  if (
+    document.startViewTransition &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return document.startViewTransition(fn).updateCallbackDone;
+  fn();
+  return Promise.resolve();
+}
+function show(next) {
+  mode = next;
+  for (const name of ["library", "writer", "reader"])
+    $(name).hidden = name !== mode;
+  $("modes").hidden = mode === "library";
+  $("edit").className = mode === "writer" ? "active" : "";
+  $("preview").className = mode === "reader" ? "active" : "";
+  $("export").hidden = !admin();
+  $("state").textContent =
+    mode === "library"
+      ? "Demo · " + me.role
+      : dirty
+      ? "Unsaved"
+      : "On this device";
+  window.scrollTo(0, 0);
+}
+function store(op, value) {
+  return new Promise((resolve, reject) => {
+    let tx = db.transaction(
+        "drafts",
+        op === "getAll" ? "readonly" : "readwrite"
+      ),
+      s = tx.objectStore("drafts"),
+      r = value === undefined ? s[op]() : s[op](value);
+    tx.oncomplete = () => resolve(r.result);
+    tx.onabort = () =>
+      reject(Error("Local storage unavailable. Check available space."));
+  });
+}
+function dialog(title, html, label, action, locked = false) {
+  $("heading").textContent = title;
+  $("fields").innerHTML = html;
+  $("error").textContent = "";
+  $("submit").textContent = label;
+  $("close").hidden = locked;
+  $("modal").oncancel = (e) => {
+    if (locked) e.preventDefault();
+  };
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    $("submit").disabled = true;
+    try {
+      if ((await action()) !== false) $("modal").close();
+    } catch (err) {
+      $("error").textContent = err.message;
+    } finally {
+      $("submit").disabled = false;
+    }
+  };
+  if (!$("modal").open) $("modal").showModal();
+  $("fields").querySelector("input,textarea")?.focus();
+}
+$("close").onclick = () => $("modal").close();
+
+async function start() {
+  $("account").textContent = admin() ? "AD" : "ED";
+  docs = await store("getAll");
+  show("library");
+  list();
+}
+$("account").onclick = () => {
+  dialog(
+    "Demo roles",
+    "<p>You are trying the " +
+      me.role +
+      " view. Changes are stored in this browser only. Use sample data. The two views share the same test library. No email is sent and nothing goes live.</p><p>Admins can approve changes and download static articles. Editors can submit drafts for review.</p>",
+    "Try " + (admin() ? "editor" : "admin") + " view",
+    async () => {
+      if (!(await flush())) throw Error("Save your work first");
+      me = { role: admin() ? "editor" : "admin" };
+      await start();
+    }
+  );
+};
+const articlesFor = (drafts, originals) => {
+  const ids = new Set(drafts.map(({ id }) => id));
+  return [...drafts]
+    .sort((a, b) => b.updated - a.updated)
+    .concat(originals.filter(({ id }) => !ids.has(id)));
+};
+const matches = (article, filter) =>
+  filter === "All" || (article.status || "Archive") === filter;
+const containsText = (article, query) =>
+  [article.title, article.category, article.author]
+    .join(" ")
+    .toLowerCase()
+    .includes(query);
+function list() {
+  const q = $("search").value.trim().toLowerCase();
+  const combined = articlesFor(docs, archive);
+  const match = matches;
+  $("tabs").innerHTML = ["All", "Draft", "Review", "Approved"]
+    .map(
+      (t) =>
+        '<button class="' +
+        (tab === t ? "active" : "") +
+        '" data-tab="' +
+        t +
+        '">' +
+        t +
+        " " +
+        combined.filter((d) => match(d, t)).length +
+        "</button>"
+    )
+    .join("");
+  const hits = combined.filter((d) => matches(d, tab) && containsText(d, q));
+  const card = (d, kind) =>
+    '<button class="' +
+    kind +
+    '" data-id="' +
+    esc(d.id) +
+    '">' +
+    (d.cover
+      ? '<img loading="lazy" referrerpolicy="no-referrer" alt="" src="' +
+        esc(imageSrc(d.cover)) +
+        '">'
+      : '<span class="blank"></span>') +
+    '<span class="text"><span class="tag ' +
+    (d.status || "").toLowerCase() +
+    '">' +
+    esc(d.status ? d.status + " · " : "") +
+    esc(d.category || "Uncategorised") +
+    '</span><span class="name">' +
+    esc(d.title || "Untitled article") +
+    '</span></span><span class="sub">' +
+    esc(d.author || "Unassigned") +
+    " &nbsp; · &nbsp; " +
+    dateText(d.date) +
+    "</span></button>";
+  $("results").innerHTML = hits.length
+    ? '<div class="grid">' +
+      hits
+        .slice(0, 3)
+        .map((d) => card(d, "card"))
+        .join("") +
+      "</div>" +
+      hits
+        .slice(3)
+        .map((d) => card(d, "item"))
+        .join("")
+    : "<p>No articles here yet.</p>";
+  $("results").onclick = (e) => {
+    let id = e.target.closest("button")?.dataset.id;
+    if (id) openDoc(combined.find((d) => d.id === id));
+  };
+}
+$("tabs").onclick = (e) => {
+  if (e.target.dataset.tab) {
+    tab = e.target.dataset.tab;
+    list();
+  }
+};
+$("search").oninput = list;
+$("topics").innerHTML = [...new Set(archive.map((d) => d.category))]
+  .map((t) => '<option value="' + esc(t) + '">')
+  .join("");
+$("new").onclick = () =>
+  openDoc(
+    {
+      id: crypto.randomUUID(),
+      title: "",
+      author: "AllCalls Editorial",
+      category: "",
+      date: new Date().toLocaleDateString("sv-SE"),
+      body: "",
+      alt: "",
+      summary: "",
+      cover: "",
+    },
+    true
+  );
+function imageSrc(s) {
+  return /^(assets-[\w./-]+\.(jpe?g|png|webp)|data:image\/jpeg;base64,[A-Za-z0-9+/=]+|https:\/\/[^\s"<>]+)$/i.test(
+    s
+  ) && !s.includes("..")
+    ? s
+    : "";
+}
+function safeBody(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  for (const el of t.content.querySelectorAll("*")) {
+    if (
+      el.namespaceURI !== "http://www.w3.org/1999/xhtml" ||
+      !"P DIV BR H2 H3 A EM I STRONG B U LI UL OL TABLE TR TH TD THEAD TBODY FIGURE FIGCAPTION HR SPAN IMG BLOCKQUOTE"
+        .split(" ")
+        .includes(el.tagName)
+    ) {
+      el.remove();
+      continue;
+    }
+    for (const a of [...el.attributes]) {
+      if (
+        a.name === "href" &&
+        el.tagName === "A" &&
+        /^(https?:\/\/|mailto:|#|\/(?!\/))/i.test(a.value)
+      )
+        continue;
+      if (a.name === "src" && el.tagName === "IMG" && imageSrc(a.value))
+        continue;
+      if (
+        ![
+          "alt",
+          "class",
+          "colspan",
+          "rowspan",
+          "scope",
+          "id",
+          "title",
+        ].includes(a.name)
+      )
+        el.removeAttribute(a.name);
+    }
+    if (el.tagName === "IMG") el.referrerPolicy = "no-referrer";
+  }
+  return t.innerHTML;
+}
+function cover() {
+  if (doc.cover) $("photo").src = imageSrc(doc.cover);
+  else $("photo").removeAttribute("src");
+  $("photo").alt = doc.alt;
+  $("change").textContent = doc.cover ? "Change cover" : "＋ Add cover image";
+}
+function resize() {
+  if (mode !== "writer") return;
+  $("title").style.height = "auto";
+  $("title").style.height = $("title").scrollHeight + 4 + "px";
+}
+window.addEventListener("resize", resize);
+function count() {
+  let n = (body.innerText.trim().match(/\S+/g) || []).length;
+  $("count").textContent =
+    n + " words · " + Math.max(1, Math.ceil(n / 220)) + " min";
+}
+function reviewLabel() {
+  $("review").textContent = admin()
+    ? doc.status === "Approved"
+      ? "Approved ✓"
+      : "Approve"
+    : doc.status === "Review"
+    ? "In review"
+    : "Send for review";
+}
+function openDoc(d, fresh = false) {
+  doc = { ...d };
+  generation++;
+  dirty = false;
+  flip(() => {
+    show("writer");
+    fields.forEach((f) => ($(f).value = doc[f]));
+    body.innerHTML = safeBody(doc.body);
+    cover();
+    resize();
+    count();
+    reviewLabel();
+    if (fresh) {
+      $("title").focus();
+      $("state").textContent = "New draft";
+    } else if (!doc.status) $("state").textContent = "Archive copy";
+  });
+}
+function changed() {
+  dirty = true;
+  generation++;
+  doc.status = "Draft";
+  reviewLabel();
+  $("state").textContent = "Saving…";
+  clearTimeout(wait);
+  wait = setTimeout(flush, 550);
+}
+$("sheet").oninput = (e) => {
+  if (e.target === $("title")) resize();
+  count();
+  changed();
+};
+function flush() {
+  clearTimeout(wait);
+  if (!dirty) return chain;
+  const version = generation;
+  const run = async () => {
+    if (!dirty || generation !== version) return true;
+    fields.forEach((f) => (doc[f] = $(f).value.trim()));
+    doc.body = safeBody(body.innerHTML);
+    doc.updated = Date.now();
+    const copy = { ...doc };
+    try {
+      await store("put", copy);
+      docs = docs.filter((d) => d.id !== copy.id).concat(copy);
+      if (generation === version) {
+        dirty = false;
+        $("state").textContent = "Saved locally";
+      }
+      return true;
+    } catch (err) {
+      $("state").textContent = "Save failed";
+      say(err.message);
+      return false;
+    }
+  };
+  chain = chain.then(run, run);
+  return chain;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && dirty) flush();
+});
+window.onbeforeunload = (e) => {
+  if (dirty) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+};
+$("home").onclick = $("back").onclick = async () => {
+  if (!me || !(await flush())) return;
+  tab = "All";
+  $("search").value = "";
+  flip(() => {
+    show("library");
+    list();
+  });
+};
+$("details").onclick = () => {
+  const original = archive.find((a) => a.id === doc.id);
+  dialog(
+    "Article details",
+    '<label>Search and social description<textarea id="summary" rows="4" maxlength="600">' +
+      esc(doc.summary) +
+      '</textarea></label><label>Cover description<input id="alt" value="' +
+      esc(doc.alt) +
+      '"></label><p>Address</p><p style="overflow-wrap:anywhere">/articles/' +
+      esc(slug()) +
+      "/</p>" +
+      (doc.status
+        ? '<button type="button" id="discard">' +
+          (original ? "Restore original" : "Discard draft") +
+          "</button>"
+        : ""),
+    "Done",
+    () => {
+      doc.summary = $("summary").value.trim();
+      doc.alt = $("alt").value.trim();
+      cover();
+      changed();
+    }
+  );
+  if ($("discard"))
+    $("discard").onclick = () => {
+      dialog(
+        original ? "Restore original?" : "Discard this draft?",
+        "<p>This removes your local changes from this browser. This cannot be undone.</p>",
+        original ? "Restore original" : "Discard",
+        async () => {
+          if (!(await flush()))
+            throw Error("Could not save the current draft.");
+          await store("delete", doc.id);
+          docs = docs.filter((d) => d.id !== doc.id);
+          tab = "All";
+          $("search").value = "";
+          show("library");
+          list();
+        }
+      );
+    };
+};
+function slug() {
+  return archive.some((a) => a.id === doc.id)
+    ? doc.id
+    : $("title")
+        .value.toLowerCase()
+        .normalize("NFD")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 95) || "article";
+}
+$("review").onclick = async () => {
+  if (!(await flush())) return;
+  if (
+    !$("title").value.trim() ||
+    !body.innerText.trim() ||
+    !doc.category ||
+    !doc.date ||
+    !doc.author
+  )
+    return say("Add a title, category, author, date and article text.");
+  if (!doc.cover || !doc.alt)
+    return say("Add a cover and describe it in Details.");
+  const approved = admin();
+  dialog(
+    approved ? "Approve this article?" : "Ready for review?",
+    "<p>" +
+      esc(doc.title) +
+      "</p><p>" +
+      (approved
+        ? "This marks the draft as approved for static export. Nothing is published."
+        : "Switch to admin on this device to review the draft.") +
+      "</p>",
+    approved ? "Approve and preview" : "Submit for review",
+    async () => {
+      doc.status = approved ? "Approved" : "Review";
+      dirty = true;
+      generation++;
+      if (!(await flush())) throw Error("Could not save");
+      reviewLabel();
+      if (approved) preview();
+      else say("In review on this device");
+    }
+  );
+};
+let selection;
+function remember() {
+  const s = getSelection();
+  if (s.rangeCount && body.contains(s.anchorNode) && body.contains(s.focusNode))
+    selection = s.getRangeAt(0).cloneRange();
+  else {
+    selection = document.createRange();
+    selection.selectNodeContents(body);
+    selection.collapse(false);
+  }
+}
+function format(cmd, value) {
+  body.focus();
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(selection);
+  document.execCommand(cmd, false, value);
+  count();
+  changed();
+}
+$("tools").onmousedown = (e) => e.preventDefault();
+$("tools").onclick = (e) => {
+  let b = e.target.closest("[data-cmd]");
+  if (b) {
+    remember();
+    format(b.dataset.cmd, b.dataset.value);
+  }
+};
+body.onpaste = (e) => {
+  e.preventDefault();
+  document.execCommand(
+    "insertText",
+    false,
+    e.clipboardData.getData("text/plain")
+  );
+};
+body.ondrop = (e) => e.preventDefault();
+function url(s) {
+  const u = new URL(s);
+  if (u.protocol !== "https:" || u.username || u.password)
+    throw Error("Use an HTTPS address without account details.");
+  return u.href;
+}
+$("link").onclick = () => {
+  remember();
+  const a = selection.startContainer.parentElement?.closest("a");
+  if (a && body.contains(a)) selection.selectNodeContents(a);
+  dialog(
+    "Add a link",
+    '<label>Link text<input required id="label" value="' +
+      esc(selection.toString()) +
+      '"></label><label>Destination<input type="url" required id="href" placeholder="https://" value="' +
+      esc(a?.getAttribute("href")) +
+      '"></label>',
+    "Apply link",
+    () => {
+      const href = url($("href").value);
+      $("modal").close();
+      format(
+        "insertHTML",
+        '<a href="' + esc(href) + '">' + esc($("label").value) + "</a>"
+      );
+    }
+  );
+};
+async function convert(f) {
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(f.type) ||
+    f.size > 5 * 1024 * 1024
+  )
+    throw Error("Choose a JPEG, PNG or WebP up to 5 MB.");
+  const im = await createImageBitmap(f);
+  if (im.width * im.height > 24000000) {
+    im.close();
+    throw Error("Choose an image under 24 megapixels.");
+  }
+  const c = document.createElement("canvas"),
+    scale = Math.min(1, 1600 / Math.max(im.width, im.height));
+  c.width = Math.max(1, Math.round(im.width * scale));
+  c.height = Math.max(1, Math.round(im.height * scale));
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(im, 0, 0, c.width, c.height);
+  im.close();
+  return c.toDataURL("image/jpeg", 0.86);
+}
+function addImage(hero, target) {
+  if (!hero) remember();
+  const old = hero ? doc.cover : target?.getAttribute("src") || "";
+  dialog(
+    hero ? "Cover image" : "Article image",
+    '<label>Choose a file<input type="file" id="file" accept="image/jpeg,image/png,image/webp"></label><p>JPEG, PNG or WebP up to 5 MB. Images are resized to 1600 px and saved as JPEG.</p><label>Or paste an HTTPS image link<input id="url" type="url" placeholder="https://" value="' +
+      esc(old.startsWith("https:") ? old : "") +
+      '"></label><label>Describe the image<input id="desc" required value="' +
+      esc(hero ? doc.alt : target?.alt) +
+      '"></label>' +
+      (old ? '<button type="button" id="remove">Remove image</button>' : ""),
+    "Use image",
+    async () => {
+      const file = $("file").files[0],
+        alt = $("desc").value.trim(),
+        src = file
+          ? await convert(file)
+          : $("url").value
+          ? url($("url").value)
+          : old;
+      if (!src || !imageSrc(src) || !alt)
+        throw Error("Choose a file or URL and add a description.");
+      if (src !== old) {
+        const test = new Image();
+        test.referrerPolicy = "no-referrer";
+        test.src = src;
+        try {
+          await test.decode();
+        } catch {
+          throw Error(
+            "Image could not load. Try a direct image URL or choose a file."
+          );
+        }
+      }
+      $("modal").close();
+      if (hero) {
+        doc.cover = src;
+        doc.alt = alt;
+        cover();
+        changed();
+      } else if (target) {
+        target.src = src;
+        target.alt = alt;
+        changed();
+      } else
+        format(
+          "insertHTML",
+          '<img src="' +
+            esc(src) +
+            '" referrerpolicy="no-referrer" alt="' +
+            esc(alt) +
+            '"><p><br></p>'
+        );
+    }
+  );
+  if (old)
+    $("remove").onclick = () => {
+      if (hero) {
+        doc.cover = "";
+        doc.alt = "";
+        cover();
+      } else target.remove();
+      changed();
+      $("modal").close();
+    };
+}
+$("cover").onclick = () => addImage(true);
+$("image").onclick = () => addImage(false);
+body.onclick = (e) => {
+  if (e.target.tagName === "IMG") addImage(false, e.target);
+  if (e.target.closest("a")) e.preventDefault();
+};
+function render() {
+  const d = doc,
+    name = esc(d.title || "Untitled article"),
+    canonical = "https://allcalls.io/articles/" + slug() + "/";
+  return (
+    '<!doctype html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>' +
+    name +
+    ' | AllCalls</title><meta name="description" content="' +
+    esc(d.summary) +
+    '"><link rel="canonical" href="' +
+    canonical +
+    '"><meta property="og:title" content="' +
+    name +
+    '"><meta property="og:description" content="' +
+    esc(d.summary) +
+    '"><meta property="og:url" content="' +
+    canonical +
+    '"><meta property="og:type" content="article"><style>' +
+    paper +
+    " .post-content img{height:auto} h1{overflow-wrap:anywhere}</style></head><body>" +
+    '<header class="site-header"><div class="shell header-row"><a class="brand" href="https://allcalls.io/articles/"><img src="assets-allcalls.png" alt="AllCalls" width="480" height="100"><span>Blog</span></a><nav class="site-nav"><a class="platform-link" href="https://allcalls.io/">AllCalls.io</a></nav></div></header>' +
+    '<main><article><header class="post-heading"><div class="shell reading-width"><a class="browse-button browse-button-small" href="https://allcalls.io/articles/#articles">← Browse all articles</a><p class="eyebrow">' +
+    esc(d.category) +
+    "</p><h1>" +
+    name +
+    '</h1><p class="post-meta"><span>By ' +
+    esc(d.author) +
+    '</span><time datetime="' +
+    esc(d.date) +
+    '">' +
+    dateText(d.date) +
+    "</time></p></div></header>" +
+    '<div class="shell reading-width post-main">' +
+    (d.cover
+      ? '<figure class="post-image"><img alt="' +
+        esc(d.alt) +
+        '" src="' +
+        esc(imageSrc(d.cover)) +
+        '"></figure>'
+      : "") +
+    '<div class="post-content">' +
+    safeBody(d.body) +
+    '</div><nav class="post-end"><a class="browse-button" href="https://allcalls.io/articles/">Browse all articles</a></nav></div></article></main>' +
+    '<footer class="site-footer"><div class="shell footer-branding"><div><img src="assets-v3-footer-logo.png" width="480" height="404" alt="AllCalls"><p>Insurance Acquisition Infrastructure<br><strong>Made Easy.</strong></p></div><nav class="footer-social"><a href="https://www.linkedin.com/company/allcalls-io">LinkedIn</a><a href="https://www.instagram.com/allcalls.io/">Instagram</a><a href="https://www.facebook.com/people/AllCallsio/61564572215682/">Facebook</a></nav></div><div class="shell footer-bottom">© 2026 AllCalls. All rights reserved.</div></footer></body></html>'
+  );
+}
+
+const readImage = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+async function standalone() {
+  const html = render();
+  const names = [
+    ...new Set(
+      Array.from(
+        html.matchAll(/<img\b[^>]*?\bsrc="(assets-[\w./-]+)"/g),
+        (m) => m[1]
+      )
+    ),
+  ];
+  const pairs = await Promise.all(
+    names.map(async (name) => {
+      if (!imageSrc(name)) throw Error("Invalid asset path");
+      if (typeof offlineImages !== "undefined")
+        return [name, offlineImages[name]];
+      const res = await fetch(new URL(name, location.href), {
+        mode: "same-origin",
+      });
+      if (!res.ok || !res.headers.get("Content-Type")?.startsWith("image/"))
+        throw Error("Could not load " + name);
+      return [name, await readImage(await res.blob())];
+    })
+  );
+  return pairs.reduce(
+    (out, [name, data]) =>
+      out.replaceAll('src="' + name + '"', 'src="' + data + '"'),
+    html
+  );
+}
+let proof;
+let previewURL;
+async function preview() {
+  if (mode !== "writer" || !(await flush())) return;
+  const revision = generation;
+  try {
+    proof = await standalone();
+  } catch (err) {
+    say(err.message);
+    return;
+  }
+  if (revision !== generation || mode !== "writer") return;
+  position = scrollY;
+  await flip(() => {
+    show("reader");
+    if (previewURL) URL.revokeObjectURL(previewURL);
+    previewURL = URL.createObjectURL(new Blob([proof], { type: "text/html" }));
+    $("page").src = previewURL;
+    $("export").textContent =
+      doc.status === "Approved" ? "Save HTML" : "Save proof";
+  });
+}
+$("preview").onclick = preview;
+$("edit").onclick = $("return").onclick = () => {
+  if (mode === "reader")
+    flip(() => {
+      show("writer");
+      resize();
+      scrollTo(0, position);
+    });
+};
+$("size").onclick = () => {
+  $("size").textContent = $("page").classList.toggle("phone")
+    ? "Full width"
+    : "Phone view";
+};
+$("export").onclick = () => {
+  if (!admin()) return;
+  let html = proof;
+  if (doc.status !== "Approved")
+    html = html.replace(
+      "<head>",
+      '<head><meta name="robots" content="noindex">'
+    );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  a.download = slug() + (doc.status === "Approved" ? "" : "-proof") + ".html";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+};
+document.onkeydown = (e) => {
+  if ($("modal").open) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && mode !== "library") {
+    e.preventDefault();
+    mode === "writer" ? preview() : $("edit").click();
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === "s" && mode === "writer") {
+    e.preventDefault();
+    flush().then((ok) => ok && say("Draft saved"));
+  }
+};
+(async () => {
+  db = await new Promise((ok, no) => {
+    const r = indexedDB.open("AllCallsBlogAdminDemoV1", 1);
+    r.onupgradeneeded = () =>
+      r.result.createObjectStore("drafts", { keyPath: "id" });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+  me = { role: "admin" };
+
+  await start();
+})().catch((e) => say(e.message));
