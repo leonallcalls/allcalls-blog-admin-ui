@@ -48,6 +48,11 @@ function show(next) {
   mode = next;
   for (const name of ["library", "writer", "reader"])
     $(name).hidden = name !== mode;
+  if (mode !== "library") {
+    const slot = mode === "writer" ? "writeLayout" : "previewLayout";
+    $(slot).append($("layout"));
+    syncLayout();
+  }
   $("modes").hidden = mode === "library";
   $("edit").className = mode === "writer" ? "active" : "";
   $("preview").className = mode === "reader" ? "active" : "";
@@ -74,6 +79,7 @@ function store(op, value) {
   });
 }
 function dialog(title, html, label, action, locked = false) {
+  $("submit").disabled = false;
   $("heading").textContent = title;
   $("fields").innerHTML = html;
   $("error").textContent = "";
@@ -365,7 +371,8 @@ $("home").onclick = $("back").onclick = async () => {
   });
 };
 
-const articleText = node => Array.from(node.childNodes, child => child.textContent).join(" ");
+const articleText = (node) =>
+  Array.from(node.childNodes, (child) => child.textContent).join(" ");
 const snippet = (text) => {
   const plain = text.replace(/\s+/g, " ").trim();
   return plain.length <= 160
@@ -374,7 +381,13 @@ const snippet = (text) => {
 };
 const publicImage = (src) => {
   if (!imageSrc(src || "")) return "";
-  if (/^https:\/\//i.test(src)) return src;
+  if (/^https:\/\//i.test(src)) {
+    try {
+      return url(src);
+    } catch {
+      return "";
+    }
+  }
   return src.startsWith("assets") && location.protocol === "https:"
     ? new URL(src, location.href).href
     : "";
@@ -391,14 +404,8 @@ const metadata = (d, text, canonical) => {
     image: publicImage(d.socialImage || d.cover),
   };
 };
-const settings = [
-  "seoTitle",
-  "summary",
-  "socialTitle",
-  "socialText",
-  "socialImage",
-  "alt",
-];
+const localImage = (src) => !!src?.startsWith("data:image/jpeg;base64,");
+const settings = ["seoTitle", "summary", "socialTitle", "socialText", "alt"];
 $("details").onclick = () => {
   const original = archive.find((a) => a.id === doc.id);
   const canonical = "https://allcalls.io/articles/" + slug() + "/";
@@ -420,10 +427,13 @@ $("details").onclick = () => {
       "</label>"
     );
   };
-  const values = () =>
-    Object.fromEntries(settings.map((k) => [k, $(k).value.trim()]));
+  let upload = localImage(doc.socialImage) ? doc.socialImage : "";
+  const values = () => ({
+    ...Object.fromEntries(settings.map((k) => [k, $(k).value.trim()])),
+    socialImage: upload || $("socialImage").value.trim(),
+  });
   dialog(
-    "Search & social",
+    "Search & Social",
     `
  <div class="presentation">
  <div>
@@ -432,7 +442,17 @@ $("details").onclick = () => {
  <details><summary>Customize social card</summary>
  ${input("socialTitle", "Social title", 180)}
  ${input("socialText", "Social description", 600, 3)}
- ${input("socialImage", "Social image URL", 2048)}
+ <div class="imageActions" role="group" aria-label="Social image">
+   <strong>Social image</strong>
+   <button type="button" id="uploadImage">Upload</button>
+   <button type="button" id="linkImage" aria-controls="socialImage">Link</button>
+   <input hidden type="file" id="socialFile" accept="image/jpeg,image/png,image/webp">
+ </div>
+ <input id="socialImage" aria-label="Social image URL" inputmode="url" maxlength="2048" placeholder="https://" value="${esc(
+   upload ? "" : doc.socialImage
+ )}" hidden>
+ <div class="imageStatus"><span id="imageSource" role="status"></span>
+ <button type="button" id="useCover">Use cover</button></div>
  </details>
  ${input("alt", "Cover description", 500)}
  <p>Clear a search or social field to restore its default.</p>
@@ -456,17 +476,18 @@ $("details").onclick = () => {
     "Done",
     () => {
       const next = values();
-      if (next.socialImage) {
+      if (next.socialImage && !upload) {
         try {
           next.socialImage = url(next.socialImage);
           if (!publicImage(next.socialImage)) throw Error();
         } catch {
           $("socialImage").closest("details").open = true;
+          $("socialImage").hidden = false;
           $("socialImage").focus();
           throw Error("Enter a public HTTPS image URL or leave it blank.");
         }
       }
-      if (settings.some((k) => next[k] !== (doc[k] || ""))) {
+      if (Object.keys(next).some((k) => next[k] !== (doc[k] || ""))) {
         doc = { ...doc, ...next };
         cover();
         changed();
@@ -480,14 +501,22 @@ $("details").onclick = () => {
     $("summary").placeholder = snippet(text) || "First lines of the article";
     $("socialTitle").placeholder = m.title;
     $("socialText").placeholder = m.description;
-    $("socialImage").placeholder = "Use the cover image";
+    $("imageSource").textContent = upload
+      ? "Local preview only"
+      : d.socialImage
+      ? "Linked image"
+      : "Using article cover";
+    $("useCover").hidden = !d.socialImage;
+    $("linkImage").setAttribute("aria-expanded", !$("socialImage").hidden);
     $("searchName").textContent = m.title + " | AllCalls";
     $("searchText").textContent = m.description;
     $("cardTitle").textContent = m.socialTitle;
     $("cardText").textContent = m.socialText;
     const img = $("socialCover"),
-      src = m.image || imageSrc(d.cover || "");
-    $("imageHint").textContent = m.image
+      src = upload || m.image || imageSrc(d.cover || "");
+    $("imageHint").textContent = upload
+      ? "For sharing, link to a public image. Uploads stay in this browser."
+      : m.image
       ? ""
       : "Add a public HTTPS image for social sharing. Local images only appear in the preview.";
     if (img.getAttribute("src") !== src) {
@@ -501,10 +530,57 @@ $("details").onclick = () => {
     }
   };
   const panel = $("fields").querySelector(".presentation");
-  panel.oninput = (e) => {
-    if (e.target.id !== "socialImage") update();
+  const link = $("socialImage"),
+    file = $("socialFile");
+  link.hidden = !link.value;
+  $("linkImage").onclick = () => {
+    link.hidden = !link.hidden;
+    if (!link.hidden) link.focus();
+    update();
   };
-  panel.onchange = update;
+  $("useCover").onclick = () => {
+    upload = link.value = $("error").textContent = "";
+    link.hidden = true;
+    update();
+  };
+  $("uploadImage").onclick = () => file.click();
+  file.onchange = async () => {
+    const selected = file.files[0];
+    if (!selected) return;
+    const controls = [
+      $("submit"),
+      link,
+      $("linkImage"),
+      $("useCover"),
+      $("uploadImage"),
+    ];
+    controls.forEach((el) => (el.disabled = true));
+    $("error").textContent = "";
+    try {
+      const result = await convert(selected);
+      if (!panel.isConnected) return;
+      upload = result;
+      link.value = "";
+      link.hidden = true;
+      update();
+    } catch (error) {
+      if (panel.isConnected) $("error").textContent = error.message;
+    } finally {
+      file.value = "";
+      if (panel.isConnected) controls.forEach((el) => (el.disabled = false));
+    }
+  };
+  panel.oninput = ({ target, inputType }) => {
+    if (target === file) return;
+    if (target === link) {
+      if (link.value.trim()) upload = "";
+      $("error").textContent = "";
+      if (inputType === "insertFromPaste" || !link.value) update();
+      return;
+    }
+    update();
+  };
+  link.onchange = update;
   update();
   if ($("discard"))
     $("discard").onclick = () => {
@@ -546,7 +622,7 @@ $("review").onclick = async () => {
   )
     return say("Add a title, category, author, date and article text.");
   if (!doc.cover || !doc.alt)
-    return say("Add a cover and describe it in Search & social.");
+    return say("Add a cover and describe it in Search & Social.");
   const approved = admin();
   dialog(
     approved ? "Approve this article?" : "Ready for review?",
@@ -887,7 +963,6 @@ async function preview(event) {
     return;
   }
   if (mode === "writer") position = scrollY;
-  $("layout").value = doc.layout || "standard";
   await flip(() => {
     show("reader");
     if (previewURL) URL.revokeObjectURL(previewURL);
@@ -898,11 +973,21 @@ async function preview(event) {
       doc.status === "Approved" ? "Save HTML" : "Save proof";
   });
 }
-$("layout").onchange = async () => {
-  doc.layout = $("layout").value;
+const layoutOf = (article) => article.layout || "standard";
+function syncLayout() {
+  for (const button of $("layout").children)
+    button.setAttribute("aria-pressed", button.value === layoutOf(doc));
+}
+$("layout").onclick = async ({ target }) => {
+  const layout = target.closest("button")?.value;
+  if (!layout || layout === layoutOf(doc)) return;
+  doc = { ...doc, layout };
+  syncLayout();
   changed();
-  $("export").disabled = true;
-  await preview("layout");
+  if (mode === "reader") {
+    $("export").disabled = true;
+    await preview("layout");
+  }
 };
 $("preview").onclick = preview;
 $("edit").onclick = () => {

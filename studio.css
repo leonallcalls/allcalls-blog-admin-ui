@@ -493,7 +493,7 @@ dialog :is(input, textarea, select) {
   font-size: 15px;
   font-weight: 400;
 }
-dialog button:not(#close) {
+dialog button:where(:not(#close)) {
   width: 100%;
   margin-top: 10px;
 }
@@ -625,9 +625,79 @@ dialog button:not(#close) {
 }
 
 #layout {
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: #eef3fa;
+}
+#layout button {
+  padding: 6px 15px;
+  border-radius: 24px;
+  color: var(--muted);
+}
+#layout [aria-pressed="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 2px 5px #0923421a;
+}
+#writer .actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+#back {
+  justify-self: start;
+}
+#writer .right {
+  justify-self: end;
+}
+.imageActions,
+.imageStatus {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.imageActions strong,
+.imageStatus span {
+  margin-right: auto;
+}
+.presentation :is(.imageActions, .imageStatus) button {
+  width: auto;
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--blue);
+  font-size: 13px;
+}
+.imageActions button {
+  background: #edf4ff;
+}
+.imageActions button:is(:hover, [aria-expanded="true"]) {
+  background: #dceaff;
+}
+.imageStatus {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.imageStatus #useCover {
+  font-size: 12px;
+  padding: 3px 0;
+}
+@media (max-width: 800px) {
+  #writer .actions {
+    grid-template-columns: auto 1fr;
+  }
+  #writeLayout {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-self: center;
+    margin: 5px 0;
+  }
+  #layout button {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
 }
 dialog:has(.presentation) {
   width: min(850px, 95vw);
@@ -729,9 +799,9 @@ dialog:has(.presentation) {
   dialog:has(.presentation) {
     padding: 18px;
   }
-  #layout {
-    padding: 8px;
-    font-size: 13px;
+  #previewLayout {
+    width: 100%;
+    text-align: center;
   }
   .actions,
   .actions .right {
