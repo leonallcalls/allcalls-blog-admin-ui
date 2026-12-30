@@ -4,7 +4,7 @@
 
 A browser-only editorial sandbox. Use sample content. Drafts and selected files stay in the current browser profile. Other apps on the same origin share browser storage, so keep confidential material out of the demo. Images linked by URL are requested from their host.
 
-1. Open one of the 39 sample articles or choose **New article**.
+1. Open one of the 39 sample articles or choose **+ Article**.
 2. Edit a headline, body or cover. Switch between **Write** and **Preview** with Command or Control + Enter. Use the desktop, tablet and phone icons in **Preview** to check different widths. **Browse all articles** returns to the Studio library in Preview. Exported HTML retains the public archive link.
 3. Use the initials in the top right to try the editor and admin roles. Submit a draft, switch back to admin on the same device and review it.
 4. Save an HTML proof. No changes go to a server. The demo has no login, shared queue, email delivery or publishing privileges.
@@ -19,4 +19,4 @@ In **Preview**, choose **Standard** or **Editorial**. Changing templates saves a
 
 ## Workspace
 
-Use the account initials to move the toolbar to the top, right, bottom or left. Sidebars collapse to icons on small screens. On larger screens the handle switches between icons and full labels. The browser remembers your preferred placement. Log out exits the simulated session in this tab. It preserves local drafts. Save downloads the current Press article as an HTML proof or approved HTML.
+Use the account initials to move the toolbar to the top, right, bottom or left. Sidebars collapse to icons on small screens. The chevrons below the account initials switch between icons and full labels, including on smaller screens. The browser remembers your preferred placement. Log out exits the simulated session in this tab. It preserves local drafts. Save downloads the current Press article as an HTML proof or approved HTML.

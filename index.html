@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer" />
     <title>AllCalls · Article Studio</title>
     <link rel="icon" href="assets-favicon-32.png" />
-    <link rel="stylesheet" href="studio.css?v=743d" />
+    <link rel="stylesheet" href="studio.css?v=743e" />
   </head>
   <body>
     <header id="bar" hidden>
@@ -111,7 +111,9 @@
       </div>
 
       <button id="fold" aria-label="Collapse toolbar" title="Collapse toolbar">
-        <span></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m13 7-5 5 5 5m5-10-5 5 5 5" />
+        </svg>
       </button>
     </header>
     <aside id="profile" aria-label="Account settings" hidden>
@@ -155,7 +157,14 @@
           <small class="kicker">EDITORIAL DESK</small>
           <h1>Articles</h1>
         </div>
-        <button class="primary" id="new"><b>＋</b> New article</button>
+        <button
+          class="primary"
+          id="new"
+          aria-label="New article"
+          title="New article"
+        >
+          <b aria-hidden="true">+</b> Article
+        </button>
       </div>
       <div class="row filters">
         <div id="tabs"></div>
@@ -241,6 +250,6 @@
     <div role="status" id="toast" hidden></div>
     <script src="archive.js"></script>
 
-    <script src="studio.js?v=743d"></script>
+    <script src="studio.js?v=743e"></script>
   </body>
 </html>

@@ -111,6 +111,7 @@ for (const button of $("bar").querySelectorAll("button:has(.railIcon)")) {
 }
 const root = document.body;
 const positionKey = "studio.position";
+let narrowExpanded = false;
 const narrow = () =>
   matchMedia("(max-width: 760px), (max-height: 600px)").matches;
 function dock(edge) {
@@ -119,11 +120,15 @@ function dock(edge) {
   root.classList.toggle("side", side);
   root.classList.toggle(
     "compact",
-    side && (narrow() || localStorage.getItem("studio.compact") === "true")
+    side &&
+      (narrow()
+        ? !narrowExpanded
+        : localStorage.getItem("studio.compact") === "true")
   );
   for (const option of $("positions").children)
     option.setAttribute("aria-pressed", option.value === edge);
-  $("fold").hidden = !side || narrow();
+  $("fold").hidden = !side;
+  $("fold").setAttribute("aria-expanded", !root.classList.contains("compact"));
   $("fold").title = root.classList.contains("compact")
     ? "Expand toolbar"
     : "Collapse toolbar";
@@ -157,19 +162,20 @@ document.addEventListener("keydown", (e) => {
 $("positions").onclick = ({ target }) => {
   const edge = target.closest("button")?.value;
   if (!edge) return;
+  narrowExpanded = false;
   localStorage.setItem(positionKey, edge);
   closeProfile();
   flip(() => dock(edge));
   $("account").focus({ preventScroll: true });
 };
 $("fold").onclick = () => {
-  localStorage.setItem(
-    "studio.compact",
-    String(!root.classList.contains("compact"))
-  );
+  const expand = root.classList.contains("compact");
+  if (narrow()) narrowExpanded = expand;
+  else localStorage.setItem("studio.compact", String(!expand));
   flip(() => dock(root.dataset.edge));
 };
 window.addEventListener("resize", () => {
+  if (!narrow()) narrowExpanded = false;
   if (me) dock(root.dataset.edge);
 });
 async function start() {
