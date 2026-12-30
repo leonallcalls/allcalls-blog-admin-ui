@@ -48,11 +48,7 @@ function show(next) {
   mode = next;
   for (const name of ["library", "writer", "reader"])
     $(name).hidden = name !== mode;
-  if (mode !== "library") {
-    const slot = mode === "writer" ? "writeLayout" : "previewLayout";
-    $(slot).append($("layout"));
-    syncLayout();
-  }
+  if (mode === "reader") syncLayout();
   $("modes").hidden = mode === "library";
   $("edit").className = mode === "writer" ? "active" : "";
   $("preview").className = mode === "reader" ? "active" : "";
@@ -869,6 +865,10 @@ const editorial = `
  .post-image img{position:absolute;inset:0;height:100%;border-radius:0}
  .post-content,.post-end{grid-column:1/-1;width:min(90%,40rem);margin:3rem auto}
 }`;
+const layoutStyle = (d) =>
+  `<style id="article-layout">${
+    d.layout === "editorial" ? editorial : ""
+  }</style>`;
 function render() {
   const d = doc,
     name = esc(d.title || "Untitled article");
@@ -882,8 +882,10 @@ function render() {
     articleHead(d, m) +
     "<style>" +
     paper +
-    (d.layout === "editorial" ? editorial : "") +
-    " .post-content img{height:auto} h1{overflow-wrap:anywhere}</style></head><body>" +
+    ".post-end{border-top:0}.post-end .browse-button{grid-column:1/-1;justify-self:center;max-width:100%}" +
+    ".post-content img{height:auto} h1{overflow-wrap:anywhere}</style>" +
+    layoutStyle(d) +
+    "</head><body>" +
     '<header class="site-header"><div class="shell header-row"><a class="brand" href="https://allcalls.io/articles/"><img src="assets-allcalls.png" alt="AllCalls" width="480" height="100"><span>Blog</span></a><nav class="site-nav"><a class="platform-link" href="https://allcalls.io/">AllCalls.io</a></nav></div></header>' +
     '<main><article><header class="post-heading"><div class="shell reading-width"><a class="browse-button browse-button-small" href="https://allcalls.io/articles/#articles">← Browse all articles</a><p class="eyebrow">' +
     esc(d.category) +
@@ -948,26 +950,35 @@ async function standalone() {
   );
 }
 let proof;
-let previewURL;
-async function preview(event) {
-  const from = mode;
-  if (from !== "writer" && event !== "layout") return;
-  if (!(await flush())) return;
+const page = $("page");
+// Only Studio routes these links back to its library. Exports retain public URLs.
+page.onload = () => {
+  const frame = page.contentDocument;
+  if (!frame) return;
+  for (const link of frame.querySelectorAll(
+    ".post-heading .browse-button, .post-end .browse-button, .site-header .brand"
+  )) {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      $("home").click();
+    });
+  }
+};
+async function preview() {
+  if (mode !== "writer" || !(await flush())) return;
   const revision = generation;
   try {
     const result = await standalone();
-    if (revision !== generation || mode !== from) return;
+    if (revision !== generation || mode !== "writer") return;
     proof = result;
   } catch (err) {
     say(err.message);
     return;
   }
-  if (mode === "writer") position = scrollY;
+  position = scrollY;
+  page.srcdoc = proof;
   await flip(() => {
     show("reader");
-    if (previewURL) URL.revokeObjectURL(previewURL);
-    previewURL = URL.createObjectURL(new Blob([proof], { type: "text/html" }));
-    $("page").src = previewURL;
     $("export").disabled = false;
     $("export").textContent =
       doc.status === "Approved" ? "Save HTML" : "Save proof";
@@ -980,14 +991,18 @@ function syncLayout() {
 }
 $("layout").onclick = async ({ target }) => {
   const layout = target.closest("button")?.value;
-  if (!layout || layout === layoutOf(doc)) return;
+  if (mode !== "reader" || !layout || layout === layoutOf(doc)) return;
+  const style = page.contentDocument?.getElementById("article-layout");
+  if (!style) return say("Reopen Preview from Write to switch templates.");
+  const previous = doc;
   doc = { ...doc, layout };
-  syncLayout();
+  proof = proof.replace(layoutStyle(previous), layoutStyle(doc));
   changed();
-  if (mode === "reader") {
-    $("export").disabled = true;
-    await preview("layout");
-  }
+  $("export").textContent = "Save proof";
+  syncLayout();
+  await flip(() => {
+    style.textContent = layout === "editorial" ? editorial : "";
+  });
 };
 $("preview").onclick = preview;
 $("edit").onclick = () => {
@@ -998,10 +1013,12 @@ $("edit").onclick = () => {
       scrollTo(0, position);
     });
 };
-$("size").onclick = () => {
-  $("size").textContent = $("page").classList.toggle("phone")
-    ? "Full width"
-    : "Phone view";
+$("devices").onclick = ({ target }) => {
+  const device = target.closest("button")?.value;
+  if (!device) return;
+  page.dataset.device = device;
+  for (const button of $("devices").children)
+    button.setAttribute("aria-pressed", button.value === device);
 };
 $("export").onclick = () => {
   if (!admin()) return;

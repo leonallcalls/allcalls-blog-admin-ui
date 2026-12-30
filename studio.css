@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 :root {
+  --ease: cubic-bezier(0.22, 0.68, 0.18, 1);
   --ink: #081e40;
   --blue: #0157d8;
   --muted: #566a85;
@@ -450,11 +451,21 @@ select {
   border: 0;
   background: white;
 }
-#page.phone {
+
+#page {
+  max-width: 100%;
+}
+#page[data-device="phone"] {
   max-width: 390px;
-  border-radius: 22px;
-  box-shadow: 0 0 0 6px var(--ink);
-  height: calc(100dvh - var(--top) - 105px);
+}
+#page[data-device="tablet"] {
+  max-width: 768px;
+}
+#page:is([data-device="phone"], [data-device="tablet"]) {
+  border-radius: 20px;
+  box-shadow: 0 0 0 5px var(--ink), 0 12px 34px #081e401a;
+  width: calc(100% - 24px);
+  height: calc(100dvh - var(--top) - 102px);
 }
 dialog {
   width: min(450px, 94vw);
@@ -513,6 +524,7 @@ dialog button:where(:not(#close)) {
 }
 @media (max-width: 740px) {
   :root {
+    --ease: cubic-bezier(0.22, 0.68, 0.18, 1);
     --top: 62px;
   }
   #home img {
@@ -589,24 +601,31 @@ dialog button:where(:not(#close)) {
     width: 42%;
   }
 }
+
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root) {
-    animation: out 0.14s ease both;
-  }
+  ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation: in 0.25s ease both;
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.16, 1);
   }
-  @keyframes in {
+  #page {
+    transition: max-width 0.46s var(--ease), height 0.46s var(--ease),
+      box-shadow 0.38s var(--ease), border-radius 0.38s var(--ease);
+  }
+  dialog[open] {
+    animation: arrive 0.26s var(--ease);
+  }
+  @keyframes arrive {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(5px);
     }
   }
-  @keyframes out {
-    to {
-      opacity: 0;
-      transform: translateY(-5px);
-    }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
   }
 }
 #discard,
@@ -617,39 +636,54 @@ dialog button:where(:not(#close)) {
 #remove:hover {
   background: #fff0f3;
 }
-@media (prefers-reduced-motion: no-preference) {
-  #page {
-    transition: max-width 0.3s ease;
-    max-width: 100%;
-  }
-}
 
-#layout {
+#reader .actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+#export {
+  justify-self: end;
+}
+#layout,
+#devices {
   display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 24px;
   background: #eef3fa;
 }
-#layout button {
-  padding: 6px 15px;
-  border-radius: 24px;
+#layout button,
+#devices button {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 22px;
   color: var(--muted);
+  padding: 0 15px;
+  transition: background 0.24s var(--ease), color 0.24s var(--ease),
+    box-shadow 0.24s var(--ease);
 }
-#layout [aria-pressed="true"] {
+#devices button {
+  width: 42px;
+  padding: 0;
+}
+#devices svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(#layout, #devices) button:hover {
+  color: var(--blue);
+}
+:is(#layout, #devices) [aria-pressed="true"] {
   background: white;
   color: var(--blue);
   box-shadow: 0 2px 5px #0923421a;
-}
-#writer .actions {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-}
-#back {
-  justify-self: start;
-}
-#writer .right {
-  justify-self: end;
 }
 .imageActions,
 .imageStatus {
@@ -683,21 +717,6 @@ dialog button:where(:not(#close)) {
 .imageStatus #useCover {
   font-size: 12px;
   padding: 3px 0;
-}
-@media (max-width: 800px) {
-  #writer .actions {
-    grid-template-columns: auto 1fr;
-  }
-  #writeLayout {
-    grid-row: 2;
-    grid-column: 1/-1;
-    justify-self: center;
-    margin: 5px 0;
-  }
-  #layout button {
-    padding: 6px 10px;
-    font-size: 13px;
-  }
 }
 dialog:has(.presentation) {
   width: min(850px, 95vw);
@@ -799,10 +818,25 @@ dialog:has(.presentation) {
   dialog:has(.presentation) {
     padding: 18px;
   }
-  #previewLayout {
-    width: 100%;
-    text-align: center;
+  #reader .actions {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 10px 8px 14px;
   }
+  #layout button {
+    font-size: 13px;
+    padding: 0 9px;
+  }
+  #devices {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+  #page,
+  #page[data-device] {
+    height: calc(100dvh - var(--top) - 138px);
+  }
+
   .actions,
   .actions .right {
     flex-wrap: wrap;
