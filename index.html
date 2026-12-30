@@ -7,27 +7,148 @@
     <meta name="referrer" content="no-referrer" />
     <title>AllCalls · Article Studio</title>
     <link rel="icon" href="assets-favicon-32.png" />
-    <link rel="stylesheet" href="studio.css?v=743c" />
+    <link rel="stylesheet" href="studio.css?v=743d" />
   </head>
   <body>
-    <header id="bar">
+    <header id="bar" hidden>
       <button id="home" aria-label="Article library">
         <img src="assets-allcalls.png" width="128" alt="AllCalls" /><span
           >Studio</span
         >
       </button>
       <div id="modes" hidden>
-        <button id="edit">Write</button><button id="preview">Preview</button>
+        <button id="edit">
+          <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 16 16 4l4 4L8 20H4z M13 7l4 4" /></svg
+          ><span>Write</span></button
+        ><button id="preview">
+          <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1 -6 0a3 3 0 0 1 6 0"
+            /></svg
+          ><span>Preview</span>
+        </button>
       </div>
-      <div class="right">
+      <div id="writing" class="row actions" hidden>
+        <button id="back">
+          <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12H4m7-7-7 7 7 7" /></svg
+          ><span>← &nbsp; Articles</span>
+        </button>
+        <div class="right">
+          <button id="details">
+            <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M16 10a6 6 0 1 1 -12 0a6 6 0 0 1 12 0M15 15l6 6" /></svg
+            ><span>Search &amp; Social</span></button
+          ><button class="primary" id="review">
+            <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12l5 5L20 6" /></svg
+            ><span></span>
+          </button>
+        </div>
+      </div>
+      <div id="viewing" class="row actions" hidden>
+        <div id="layout" role="group" aria-label="Article template">
+          <button value="standard" aria-pressed="true">
+            <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h16v7H4z M4 15h16M4 19h12" /></svg
+            ><span>Standard</span>
+          </button>
+          <button value="editorial" aria-pressed="false">
+            <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h7v16H4z M15 5h5M15 10h5M15 15h5" /></svg
+            ><span>Editorial</span>
+          </button>
+        </div>
+        <div id="devices" role="group" aria-label="Preview size">
+          <button
+            value="desktop"
+            title="Desktop"
+            aria-label="Desktop"
+            aria-pressed="true"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M12 17v4M8 21h8" />
+            </svg></button
+          ><button
+            value="tablet"
+            title="Tablet"
+            aria-label="Tablet"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <rect x="4" y="2" width="16" height="20" rx="2.5" />
+              <path d="M11 19h2" />
+            </svg></button
+          ><button
+            value="phone"
+            title="Phone"
+            aria-label="Phone"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <rect x="6" y="2" width="12" height="20" rx="2.5" />
+              <path d="M11 19h2" />
+            </svg>
+          </button>
+        </div>
+        <button id="export" class="primary">
+          <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+          ><span>Save</span>
+        </button>
+      </div>
+      <div id="identity" class="right">
         <small id="state" role="status"></small
         ><button
           id="account"
-          aria-label="Switch demo role"
-          title="Switch demo role"
+          aria-label="Account settings"
+          title="Account settings"
+          aria-expanded="false"
+          aria-controls="profile"
         ></button>
       </div>
+
+      <button id="fold" aria-label="Collapse toolbar" title="Collapse toolbar">
+        <span></span>
+      </button>
     </header>
+    <aside id="profile" aria-label="Account settings" hidden>
+      <strong id="who"></strong>
+      <small>Toolbar position</small>
+      <div id="positions" role="group" aria-label="Toolbar position">
+        <button value="top">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M6 8h12" /></svg
+          >Top</button
+        ><button value="right">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M18 8v8" /></svg
+          >Right</button
+        ><button value="bottom">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M6 16h12" /></svg
+          >Bottom</button
+        ><button value="left">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M6 8v8" /></svg
+          >Left
+        </button>
+      </div>
+      <button id="role"></button>
+      <button id="logout">Log out</button>
+    </aside>
+    <main id="signedOut" hidden>
+      <img src="assets-allcalls.png" width="130" alt="AllCalls" />
+      <h1>Article Studio</h1>
+      <p>You’re signed out of the demo. Drafts stay in this browser.</p>
+      <button class="primary" id="login">Enter demo</button>
+    </main>
     <main id="library" hidden>
       <div class="row intro">
         <div>
@@ -48,13 +169,6 @@
       <section id="results"></section>
     </main>
     <section id="writer" hidden>
-      <div class="row actions">
-        <button id="back">← &nbsp; Articles</button>
-        <div class="right">
-          <button id="details">Search &amp; Social</button
-          ><button class="primary" id="review"></button>
-        </div>
-      </div>
       <main id="sheet">
         <div class="row meta">
           <input
@@ -107,46 +221,6 @@
       </main>
     </section>
     <section id="reader" hidden>
-      <div class="row actions">
-        <div id="layout" role="group" aria-label="Article template">
-          <button value="standard" aria-pressed="true">Standard</button>
-          <button value="editorial" aria-pressed="false">Editorial</button>
-        </div>
-        <div id="devices" role="group" aria-label="Preview size">
-          <button
-            value="desktop"
-            title="Desktop"
-            aria-label="Desktop"
-            aria-pressed="true"
-          >
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <rect x="2" y="3" width="20" height="14" rx="2" />
-              <path d="M12 17v4M8 21h8" />
-            </svg></button
-          ><button
-            value="tablet"
-            title="Tablet"
-            aria-label="Tablet"
-            aria-pressed="false"
-          >
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <rect x="4" y="2" width="16" height="20" rx="2.5" />
-              <path d="M11 19h2" />
-            </svg></button
-          ><button
-            value="phone"
-            title="Phone"
-            aria-label="Phone"
-            aria-pressed="false"
-          >
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <rect x="6" y="2" width="12" height="20" rx="2.5" />
-              <path d="M11 19h2" />
-            </svg>
-          </button>
-        </div>
-        <button id="export" class="primary">Save HTML</button>
-      </div>
       <iframe
         id="page"
         sandbox="allow-same-origin"
@@ -167,6 +241,6 @@
     <div role="status" id="toast" hidden></div>
     <script src="archive.js"></script>
 
-    <script src="studio.js?v=743c"></script>
+    <script src="studio.js?v=743d"></script>
   </body>
 </html>

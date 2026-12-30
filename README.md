@@ -16,3 +16,7 @@ Serve the root over HTTP on localhost or HTTPS on GitHub Pages. No install or bu
 Open **Search & Social** to preview a search snippet and link card. Clear overrides to follow the article again. Social text follows search text unless customized. These previews are illustrative. Under **Customize social card**, choose **Upload** to try a local JPEG, PNG or WebP up to 5 MB, or **Link** for a public HTTPS image. Local uploads stay in this browser and are omitted from social tags. Choose **Use cover** to reset. Bundled covers use the demo host on GitHub Pages.
 
 In **Preview**, choose **Standard** or **Editorial**. Changing templates saves a draft and clears approval. Both use the same article content and the same metadata. To add a platform tag, edit the tags in `articleHead` in studio.js and regenerate the HTML. Existing exports stay unchanged. Proofs carry noindex. Approved HTML includes the canonical article URL, Open Graph, X card and BlogPosting JSON-LD.
+
+## Workspace
+
+Use the account initials to move the toolbar to the top, right, bottom or left. Sidebars collapse to icons on small screens. On larger screens the handle switches between icons and full labels. The browser remembers your preferred placement. Log out exits the simulated session in this tab. It preserves local drafts. Save downloads the current Press article as an HTML proof or approved HTML.

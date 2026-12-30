@@ -50,8 +50,10 @@ function show(next) {
     $(name).hidden = name !== mode;
   if (mode === "reader") syncLayout();
   $("modes").hidden = mode === "library";
-  $("edit").className = mode === "writer" ? "active" : "";
-  $("preview").className = mode === "reader" ? "active" : "";
+  $("writing").hidden = mode !== "writer";
+  $("viewing").hidden = mode !== "reader";
+  $("edit").setAttribute("aria-pressed", mode === "writer");
+  $("preview").setAttribute("aria-pressed", mode === "reader");
   $("export").hidden = !admin();
   $("state").textContent =
     mode === "library"
@@ -100,25 +102,115 @@ function dialog(title, html, label, action, locked = false) {
 }
 $("close").onclick = () => $("modal").close();
 
+for (const button of $("bar").querySelectorAll("button:has(.railIcon)")) {
+  const label = button.textContent.trim().replace("←", "").trim();
+  if (label) {
+    button.title = label;
+    button.setAttribute("aria-label", label);
+  }
+}
+const root = document.body;
+const positionKey = "studio.position";
+const narrow = () =>
+  matchMedia("(max-width: 760px), (max-height: 600px)").matches;
+function dock(edge) {
+  const side = ["left", "right"].includes(edge);
+  root.dataset.edge = edge;
+  root.classList.toggle("side", side);
+  root.classList.toggle(
+    "compact",
+    side && (narrow() || localStorage.getItem("studio.compact") === "true")
+  );
+  for (const option of $("positions").children)
+    option.setAttribute("aria-pressed", option.value === edge);
+  $("fold").hidden = !side || narrow();
+  $("fold").title = root.classList.contains("compact")
+    ? "Expand toolbar"
+    : "Collapse toolbar";
+  $("fold").setAttribute("aria-label", $("fold").title);
+  if (mode === "writer") requestAnimationFrame(resize);
+}
+function closeProfile() {
+  $("profile").hidden = true;
+  $("account").setAttribute("aria-expanded", "false");
+}
+$("account").onclick = () => {
+  if (!$("profile").hidden) return closeProfile();
+  $("profile").hidden = false;
+  $("account").setAttribute("aria-expanded", "true");
+  $("positions")
+    .querySelector('[aria-pressed="true"]')
+    .focus({ preventScroll: true });
+};
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("#profile,#account")) closeProfile();
+});
+document.addEventListener("focusin", (e) => {
+  if (!e.target.closest?.("#profile,#account")) closeProfile();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("profile").hidden) {
+    closeProfile();
+    $("account").focus();
+  }
+});
+$("positions").onclick = ({ target }) => {
+  const edge = target.closest("button")?.value;
+  if (!edge) return;
+  localStorage.setItem(positionKey, edge);
+  closeProfile();
+  flip(() => dock(edge));
+  $("account").focus({ preventScroll: true });
+};
+$("fold").onclick = () => {
+  localStorage.setItem(
+    "studio.compact",
+    String(!root.classList.contains("compact"))
+  );
+  flip(() => dock(root.dataset.edge));
+};
+window.addEventListener("resize", () => {
+  if (me) dock(root.dataset.edge);
+});
 async function start() {
+  $("signedOut").hidden = true;
+  $("bar").hidden = false;
   $("account").textContent = admin() ? "AD" : "ED";
+  $("who").textContent = admin() ? "Demo · Admin" : "Demo · Editor";
+  $("role").textContent = admin() ? "Try editor view" : "Try admin view";
+  dock(localStorage.getItem(positionKey) || "top");
   docs = await store("getAll");
   show("library");
   list();
 }
-$("account").onclick = () => {
-  dialog(
-    "Demo roles",
-    "<p>You are trying the " +
-      me.role +
-      " view. Changes are stored in this browser only. Use sample data. The two views share the same test library. No email is sent and nothing goes live.</p><p>Admins can approve changes and download static articles. Editors can submit drafts for review.</p>",
-    "Try " + (admin() ? "editor" : "admin") + " view",
-    async () => {
-      if (!(await flush())) throw Error("Save your work first");
-      me = { role: admin() ? "editor" : "admin" };
-      await start();
-    }
-  );
+$("role").onclick = async () => {
+  closeProfile();
+  if (!(await flush())) return;
+  me = { role: admin() ? "editor" : "admin" };
+  await start();
+};
+function signOut() {
+  closeProfile();
+  me = null;
+  generation++;
+  mode = "signedOut";
+  doc = null;
+  docs = [];
+  proof = "";
+  page.removeAttribute("srcdoc");
+  for (const id of ["library", "writer", "reader", "bar"]) $(id).hidden = true;
+  root.classList.remove("side", "compact");
+  $("signedOut").hidden = false;
+  sessionStorage.setItem("studio.signedOut", "1");
+  $("login").focus();
+}
+$("logout").onclick = async () => {
+  if (await flush()) signOut();
+};
+$("login").onclick = async () => {
+  sessionStorage.removeItem("studio.signedOut");
+  me = { role: "admin" };
+  await start();
 };
 const articlesFor = (drafts, originals) => {
   const ids = new Set(drafts.map(({ id }) => id));
@@ -274,20 +366,22 @@ function resize() {
   $("title").style.height = "auto";
   $("title").style.height = $("title").scrollHeight + 4 + "px";
 }
-window.addEventListener("resize", resize);
+
 function count() {
   let n = (body.innerText.trim().match(/\S+/g) || []).length;
   $("count").textContent =
     n + " words · " + Math.max(1, Math.ceil(n / 220)) + " min";
 }
 function reviewLabel() {
-  $("review").textContent = admin()
+  $("review").querySelector("span").textContent = admin()
     ? doc.status === "Approved"
       ? "Approved ✓"
       : "Approve"
     : doc.status === "Review"
     ? "In review"
     : "Send for review";
+  $("review").title = $("review").textContent.trim();
+  $("review").setAttribute("aria-label", $("review").title);
 }
 function openDoc(d, fresh = false) {
   doc = { ...d };
@@ -847,6 +941,16 @@ function articleHead(d, m) {
    "\\u003c"
  )}</script>`;
 }
+const pressStyles = `
+.post-image img {display:block;aspect-ratio:5/3}
+@media(min-width:850px){.post-heading h1{font-weight:400}}
+@media(max-width:849px){
+ .post-main:has(.post-image){padding-top:0;width:100%;max-width:none}
+ .post-main:has(.post-image)>:not(.post-image){width:calc(100% - 2 * var(--gutter));margin-inline:auto}
+ .post-heading:has(+ .post-main .post-image){border-bottom:0}
+ .post-image img{border-radius:0}
+ .post-image{margin-bottom:clamp(1.6rem,5vw,2.75rem)}
+}`;
 const editorial = `
 .post-heading{background:#081e40;border:0;padding:clamp(2rem,5vw,5rem) 0}
 .post-heading .eyebrow{color:#8eccff;letter-spacing:.16em;margin-top:2.5rem}
@@ -861,7 +965,7 @@ const editorial = `
  article:has(.post-image){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .post-heading{display:grid;align-items:center;padding-inline:4vw}
  .post-main:has(.post-image){display:contents}
- .post-image{position:relative;margin:0}
+ .post-image{position:relative;margin:0;min-height:30vw}
  .post-image img{position:absolute;inset:0;height:100%;border-radius:0}
  .post-content,.post-end{grid-column:1/-1;width:min(90%,40rem);margin:3rem auto}
 }`;
@@ -882,11 +986,12 @@ function render() {
     articleHead(d, m) +
     "<style>" +
     paper +
+    pressStyles +
     ".post-end{border-top:0}.post-end .browse-button{grid-column:1/-1;justify-self:center;max-width:100%}" +
     ".post-content img{height:auto} h1{overflow-wrap:anywhere}</style>" +
     layoutStyle(d) +
     "</head><body>" +
-    '<header class="site-header"><div class="shell header-row"><a class="brand" href="https://allcalls.io/articles/"><img src="assets-allcalls.png" alt="AllCalls" width="480" height="100"><span>Blog</span></a><nav class="site-nav"><a class="platform-link" href="https://allcalls.io/">AllCalls.io</a></nav></div></header>' +
+    '<header class="site-header"><div class="shell header-row"><a class="brand" href="https://allcalls.io/articles/"><img src="assets-allcalls.png" alt="AllCalls" width="480" height="100"><span>Press</span></a><nav class="site-nav"><a class="platform-link" href="https://allcalls.io/">AllCalls.io</a></nav></div></header>' +
     '<main><article><header class="post-heading"><div class="shell reading-width"><a class="browse-button browse-button-small" href="https://allcalls.io/articles/#articles">← Browse all articles</a><p class="eyebrow">' +
     esc(d.category) +
     "</p><h1>" +
@@ -955,6 +1060,7 @@ const page = $("page");
 page.onload = () => {
   const frame = page.contentDocument;
   if (!frame) return;
+  frame.addEventListener("pointerdown", closeProfile);
   for (const link of frame.querySelectorAll(
     ".post-heading .browse-button, .post-end .browse-button, .site-header .brand"
   )) {
@@ -980,8 +1086,6 @@ async function preview() {
   await flip(() => {
     show("reader");
     $("export").disabled = false;
-    $("export").textContent =
-      doc.status === "Approved" ? "Save HTML" : "Save proof";
   });
 }
 const layoutOf = (article) => article.layout || "standard";
@@ -998,7 +1102,7 @@ $("layout").onclick = async ({ target }) => {
   doc = { ...doc, layout };
   proof = proof.replace(layoutStyle(previous), layoutStyle(doc));
   changed();
-  $("export").textContent = "Save proof";
+
   syncLayout();
   await flip(() => {
     style.textContent = layout === "editorial" ? editorial : "";
@@ -1035,7 +1139,7 @@ $("export").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 };
 document.onkeydown = (e) => {
-  if ($("modal").open) return;
+  if (!me || $("modal").open || !$("profile").hidden) return;
   if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && mode !== "library") {
     e.preventDefault();
     mode === "writer" ? preview() : $("edit").click();
@@ -1053,7 +1157,7 @@ document.onkeydown = (e) => {
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
   });
+  if (sessionStorage.getItem("studio.signedOut")) return signOut();
   me = { role: "admin" };
-
   await start();
 })().catch((e) => say(e.message));
