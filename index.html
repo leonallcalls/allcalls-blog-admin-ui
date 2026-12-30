@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer" />
     <title>AllCalls · Article Studio</title>
     <link rel="icon" href="assets-favicon-32.png" />
-    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="studio.css?v=743" />
   </head>
   <body>
     <header id="bar">
@@ -51,7 +51,7 @@
       <div class="row actions">
         <button id="back">← &nbsp; Articles</button>
         <div class="right">
-          <button id="details">Details</button
+          <button id="details">Search &amp; social</button
           ><button class="primary" id="review"></button>
         </div>
       </div>
@@ -108,7 +108,9 @@
     </section>
     <section id="reader" hidden>
       <div class="row actions">
-        <button id="return">← &nbsp; Write</button
+        <select id="layout" aria-label="Article template">
+          <option value="standard">Standard</option>
+          <option value="editorial">Editorial</option></select
         ><button id="size">Phone view</button
         ><button id="export" class="primary">Save HTML</button>
       </div>
@@ -128,6 +130,6 @@
     <div role="status" id="toast" hidden></div>
     <script src="archive.js"></script>
 
-    <script src="studio.js"></script>
+    <script src="studio.js?v=743"></script>
   </body>
 </html>

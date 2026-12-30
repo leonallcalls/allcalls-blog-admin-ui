@@ -364,30 +364,148 @@ $("home").onclick = $("back").onclick = async () => {
     list();
   });
 };
+
+const articleText = node => Array.from(node.childNodes, child => child.textContent).join(" ");
+const snippet = (text) => {
+  const plain = text.replace(/\s+/g, " ").trim();
+  return plain.length <= 160
+    ? plain
+    : plain.slice(0, 159).replace(/\s+\S*$/, "") + "…";
+};
+const publicImage = (src) => {
+  if (!imageSrc(src || "")) return "";
+  if (/^https:\/\//i.test(src)) return src;
+  return src.startsWith("assets") && location.protocol === "https:"
+    ? new URL(src, location.href).href
+    : "";
+};
+const metadata = (d, text, canonical) => {
+  const title = d.seoTitle || d.title || "Untitled article";
+  const description = d.summary || snippet(text);
+  return {
+    title,
+    description,
+    canonical,
+    socialTitle: d.socialTitle || title,
+    socialText: d.socialText || description,
+    image: publicImage(d.socialImage || d.cover),
+  };
+};
+const settings = [
+  "seoTitle",
+  "summary",
+  "socialTitle",
+  "socialText",
+  "socialImage",
+  "alt",
+];
 $("details").onclick = () => {
   const original = archive.find((a) => a.id === doc.id);
+  const canonical = "https://allcalls.io/articles/" + slug() + "/";
+  const text = articleText(body);
+  const input = (id, label, limit, rows = 0) => {
+    const attrs = 'id="' + id + '" maxlength="' + limit + '"';
+    return (
+      "<label>" +
+      label +
+      (rows
+        ? "<textarea " +
+          attrs +
+          ' rows="' +
+          rows +
+          '">' +
+          esc(doc[id]) +
+          "</textarea>"
+        : "<input " + attrs + ' value="' + esc(doc[id]) + '">') +
+      "</label>"
+    );
+  };
+  const values = () =>
+    Object.fromEntries(settings.map((k) => [k, $(k).value.trim()]));
   dialog(
-    "Article details",
-    '<label>Search and social description<textarea id="summary" rows="4" maxlength="600">' +
-      esc(doc.summary) +
-      '</textarea></label><label>Cover description<input id="alt" value="' +
-      esc(doc.alt) +
-      '"></label><p>Address</p><p style="overflow-wrap:anywhere">/articles/' +
-      esc(slug()) +
-      "/</p>" +
-      (doc.status
-        ? '<button type="button" id="discard">' +
-          (original ? "Restore original" : "Discard draft") +
-          "</button>"
-        : ""),
+    "Search & social",
+    `
+ <div class="presentation">
+ <div>
+ ${input("seoTitle", "Search title", 180)}
+ ${input("summary", "Description", 600, 3)}
+ <details><summary>Customize social card</summary>
+ ${input("socialTitle", "Social title", 180)}
+ ${input("socialText", "Social description", 600, 3)}
+ ${input("socialImage", "Social image URL", 2048)}
+ </details>
+ ${input("alt", "Cover description", 500)}
+ <p>Clear a search or social field to restore its default.</p>
+ ${
+   doc.status
+     ? '<button type="button" id="discard">' +
+       (original ? "Restore original" : "Discard draft") +
+       "</button>"
+     : ""
+ }
+ </div>
+ <aside>
+ <small>Search preview</small>
+ <div class="result"><span>${esc(
+   canonical
+ )}</span><strong id="searchName"></strong><div id="searchText"></div></div>
+ <small>Social preview · Open Graph &amp; X</small>
+ <div class="social"><img id="socialCover" alt="" referrerpolicy="no-referrer"><div><span>allcalls.io</span><strong id="cardTitle"></strong><div id="cardText"></div></div></div>
+ <p id="imageHint"></p>
+ </aside></div>`,
     "Done",
     () => {
-      doc.summary = $("summary").value.trim();
-      doc.alt = $("alt").value.trim();
-      cover();
-      changed();
+      const next = values();
+      if (next.socialImage) {
+        try {
+          next.socialImage = url(next.socialImage);
+          if (!publicImage(next.socialImage)) throw Error();
+        } catch {
+          $("socialImage").closest("details").open = true;
+          $("socialImage").focus();
+          throw Error("Enter a public HTTPS image URL or leave it blank.");
+        }
+      }
+      if (settings.some((k) => next[k] !== (doc[k] || ""))) {
+        doc = { ...doc, ...next };
+        cover();
+        changed();
+      }
     }
   );
+  const update = () => {
+    const d = { ...doc, ...values(), title: $("title").value.trim() };
+    const m = metadata(d, text, canonical);
+    $("seoTitle").placeholder = d.title || "Article headline";
+    $("summary").placeholder = snippet(text) || "First lines of the article";
+    $("socialTitle").placeholder = m.title;
+    $("socialText").placeholder = m.description;
+    $("socialImage").placeholder = "Use the cover image";
+    $("searchName").textContent = m.title + " | AllCalls";
+    $("searchText").textContent = m.description;
+    $("cardTitle").textContent = m.socialTitle;
+    $("cardText").textContent = m.socialText;
+    const img = $("socialCover"),
+      src = m.image || imageSrc(d.cover || "");
+    $("imageHint").textContent = m.image
+      ? ""
+      : "Add a public HTTPS image for social sharing. Local images only appear in the preview.";
+    if (img.getAttribute("src") !== src) {
+      img.hidden = !src;
+      img.onerror = () => {
+        img.hidden = true;
+        $("imageHint").textContent = "Image unavailable. Check the address.";
+      };
+      if (src) img.src = src;
+      else img.removeAttribute("src");
+    }
+  };
+  const panel = $("fields").querySelector(".presentation");
+  panel.oninput = (e) => {
+    if (e.target.id !== "socialImage") update();
+  };
+  panel.onchange = update;
+  update();
   if ($("discard"))
     $("discard").onclick = () => {
       dialog(
@@ -428,7 +546,7 @@ $("review").onclick = async () => {
   )
     return say("Add a title, category, author, date and article text.");
   if (!doc.cover || !doc.alt)
-    return say("Add a cover and describe it in Details.");
+    return say("Add a cover and describe it in Search & social.");
   const approved = admin();
   dialog(
     approved ? "Approve this article?" : "Ready for review?",
@@ -610,25 +728,85 @@ body.onclick = (e) => {
   if (e.target.tagName === "IMG") addImage(false, e.target);
   if (e.target.closest("a")) e.preventDefault();
 };
+
+function articleHead(d, m) {
+  const tags = {
+    "og:type": "article",
+    "og:site_name": "AllCalls",
+    "og:url": m.canonical,
+    "og:title": m.socialTitle,
+    "og:description": m.socialText,
+    "og:image": m.image,
+    "article:published_time": d.date,
+    "article:section": d.category,
+    "twitter:card": m.image ? "summary_large_image" : "summary",
+    "twitter:title": m.socialTitle,
+    "twitter:description": m.socialText,
+    "twitter:image": m.image,
+    ...(!d.socialImage && m.image
+      ? { "og:image:alt": d.alt, "twitter:image:alt": d.alt }
+      : {}),
+  };
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: d.title,
+    description: m.description,
+    mainEntityOfPage: m.canonical,
+    datePublished: d.date || undefined,
+    author: d.author ? { "@type": "Person", name: d.author } : undefined,
+    publisher: { "@type": "Organization", name: "AllCalls" },
+    image: m.image || undefined,
+  };
+  return `<title>${esc(m.title)} | AllCalls</title>
+ <meta name="description" content="${esc(m.description)}">
+ <link rel="canonical" href="${esc(m.canonical)}">
+ ${Object.entries(tags)
+   .filter(([, v]) => v)
+   .map(
+     ([key, v]) =>
+       `<meta ${
+         key.startsWith("twitter:") ? "name" : "property"
+       }="${key}" content="${esc(v)}">`
+   )
+   .join("\n")}
+ <script type="application/ld+json">${JSON.stringify(schema).replaceAll(
+   "<",
+   "\\u003c"
+ )}</script>`;
+}
+const editorial = `
+.post-heading{background:#081e40;border:0;padding:clamp(2rem,5vw,5rem) 0}
+.post-heading .eyebrow{color:#8eccff;letter-spacing:.16em;margin-top:2.5rem}
+.post-heading h1{color:white;font-size:clamp(2.35rem,4.3vw,4.6rem);line-height:1.03;font-style:italic}
+.post-meta{color:#dcE9ff;border-top:1px solid #ffffff44;margin-top:2rem;padding-top:1rem}
+.post-meta time{color:inherit}
+.post-heading .browse-button{background:transparent;color:white;padding:0;border:0}
+.post-content{max-width:40rem;font:400 clamp(1.16rem,2vw,1.34rem)/1.7 var(--serif)}
+.post-content>p:first-child:first-letter{float:left;font:500 3.6em/.85 var(--serif);padding:.09em .09em 0 0;color:#0157d8}
+.post-content h2{border-top:1px solid var(--line);padding-top:1em}
+@media(min-width:850px){
+ article:has(.post-image){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .post-heading{display:grid;align-items:center;padding-inline:4vw}
+ .post-main:has(.post-image){display:contents}
+ .post-image{position:relative;margin:0}
+ .post-image img{position:absolute;inset:0;height:100%;border-radius:0}
+ .post-content,.post-end{grid-column:1/-1;width:min(90%,40rem);margin:3rem auto}
+}`;
 function render() {
   const d = doc,
-    name = esc(d.title || "Untitled article"),
-    canonical = "https://allcalls.io/articles/" + slug() + "/";
+    name = esc(d.title || "Untitled article");
+  const m = metadata(
+    d,
+    articleText(body),
+    "https://allcalls.io/articles/" + slug() + "/"
+  );
   return (
-    '<!doctype html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>' +
-    name +
-    ' | AllCalls</title><meta name="description" content="' +
-    esc(d.summary) +
-    '"><link rel="canonical" href="' +
-    canonical +
-    '"><meta property="og:title" content="' +
-    name +
-    '"><meta property="og:description" content="' +
-    esc(d.summary) +
-    '"><meta property="og:url" content="' +
-    canonical +
-    '"><meta property="og:type" content="article"><style>' +
+    '<!doctype html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">' +
+    articleHead(d, m) +
+    "<style>" +
     paper +
+    (d.layout === "editorial" ? editorial : "") +
     " .post-content img{height:auto} h1{overflow-wrap:anywhere}</style></head><body>" +
     '<header class="site-header"><div class="shell header-row"><a class="brand" href="https://allcalls.io/articles/"><img src="assets-allcalls.png" alt="AllCalls" width="480" height="100"><span>Blog</span></a><nav class="site-nav"><a class="platform-link" href="https://allcalls.io/">AllCalls.io</a></nav></div></header>' +
     '<main><article><header class="post-heading"><div class="shell reading-width"><a class="browse-button browse-button-small" href="https://allcalls.io/articles/#articles">← Browse all articles</a><p class="eyebrow">' +
@@ -695,28 +873,39 @@ async function standalone() {
 }
 let proof;
 let previewURL;
-async function preview() {
-  if (mode !== "writer" || !(await flush())) return;
+async function preview(event) {
+  const from = mode;
+  if (from !== "writer" && event !== "layout") return;
+  if (!(await flush())) return;
   const revision = generation;
   try {
-    proof = await standalone();
+    const result = await standalone();
+    if (revision !== generation || mode !== from) return;
+    proof = result;
   } catch (err) {
     say(err.message);
     return;
   }
-  if (revision !== generation || mode !== "writer") return;
-  position = scrollY;
+  if (mode === "writer") position = scrollY;
+  $("layout").value = doc.layout || "standard";
   await flip(() => {
     show("reader");
     if (previewURL) URL.revokeObjectURL(previewURL);
     previewURL = URL.createObjectURL(new Blob([proof], { type: "text/html" }));
     $("page").src = previewURL;
+    $("export").disabled = false;
     $("export").textContent =
       doc.status === "Approved" ? "Save HTML" : "Save proof";
   });
 }
+$("layout").onchange = async () => {
+  doc.layout = $("layout").value;
+  changed();
+  $("export").disabled = true;
+  await preview("layout");
+};
 $("preview").onclick = preview;
-$("edit").onclick = $("return").onclick = () => {
+$("edit").onclick = () => {
   if (mode === "reader")
     flip(() => {
       show("writer");

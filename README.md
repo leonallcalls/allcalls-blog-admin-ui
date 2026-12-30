@@ -10,3 +10,9 @@ A browser-only editorial sandbox. Use sample content. Drafts and selected files 
 4. Save an HTML proof. No changes go to a server. The demo has no login, shared queue, email delivery or publishing privileges.
 
 Serve the root over HTTP on localhost or HTTPS on GitHub Pages. No install or build is needed. Relative paths support deployment under a project prefix. The browser embeds the article’s local images in the exported HTML on demand.
+
+## Search and sharing
+
+Open **Search & social** to preview a search snippet and link card. Clear overrides to follow the article again. Social text follows search text unless customized. These previews are illustrative. For a local cover, supply a public HTTPS image under **Customize social card** to include an image in sharing tags. Bundled covers use the demo host on GitHub Pages.
+
+In **Preview**, choose **Standard** or **Editorial**. Changing templates saves a draft and clears approval. Both use the same article content and the same metadata. To add a platform tag, edit the tags in `articleHead` in studio.js and regenerate the HTML. Existing exports stay unchanged. Proofs carry noindex. Approved HTML includes the canonical article URL, Open Graph, X card and BlogPosting JSON-LD.
