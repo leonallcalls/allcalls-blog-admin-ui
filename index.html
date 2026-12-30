@@ -7,15 +7,26 @@
     <meta name="referrer" content="no-referrer" />
     <title>AllCalls · Article Studio</title>
     <link rel="icon" href="assets-favicon-32.png" />
-    <link rel="stylesheet" href="studio.css?v=743e" />
+    <link rel="stylesheet" href="studio.css?v=743f" />
   </head>
   <body>
     <header id="bar" hidden>
-      <button id="home" aria-label="Article library">
-        <img src="assets-allcalls.png" width="128" alt="AllCalls" /><span
-          >Studio</span
+      <div class="brandRow">
+        <button id="home" aria-label="Article library">
+          <img src="assets-allcalls.png" width="128" alt="AllCalls" /><span
+            >Studio</span
+          >
+        </button>
+        <button
+          id="fold"
+          aria-label="Collapse toolbar"
+          title="Collapse toolbar"
         >
-      </button>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 5H4m16 7h-8m8 7H4M7 9l-3 3 3 3" />
+          </svg>
+        </button>
+      </div>
       <div id="modes" hidden>
         <button id="edit">
           <svg class="railIcon" viewBox="0 0 24 24" aria-hidden="true">
@@ -109,12 +120,6 @@
           aria-controls="profile"
         ></button>
       </div>
-
-      <button id="fold" aria-label="Collapse toolbar" title="Collapse toolbar">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m13 7-5 5 5 5m5-10-5 5 5 5" />
-        </svg>
-      </button>
     </header>
     <aside id="profile" aria-label="Account settings" hidden>
       <strong id="who"></strong>

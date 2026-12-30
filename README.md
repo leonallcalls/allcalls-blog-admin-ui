@@ -19,4 +19,4 @@ In **Preview**, choose **Standard** or **Editorial**. Changing templates saves a
 
 ## Workspace
 
-Use the account initials to move the toolbar to the top, right, bottom or left. Sidebars collapse to icons on small screens. The chevrons below the account initials switch between icons and full labels, including on smaller screens. The browser remembers your preferred placement. Log out exits the simulated session in this tab. It preserves local drafts. Save downloads the current Press article as an HTML proof or approved HTML.
+Use the account initials to move the toolbar to the top, right, bottom or left. Sidebars collapse to icons on small screens. The menu arrow beside the logo (below it when compact) switches between icons and full labels, including on smaller screens. The browser remembers your preferred placement. Log out exits the simulated session in this tab. It preserves local drafts. Save downloads the current Press article as an HTML proof or approved HTML.

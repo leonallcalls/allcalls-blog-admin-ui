@@ -975,12 +975,24 @@ body.side[data-edge="right"] {
   scrollbar-width: thin;
   padding: 24px 16px 12px;
 }
-.side:not(.compact) :is(#home, #modes, #layout, #devices) {
+.side:not(.compact) :is(#modes, #layout, #devices) {
   align-self: flex-start;
   margin-inline: 0;
 }
-.side:not(.compact) #home {
-  margin-bottom: 14px;
+.brandRow {
+  display: contents;
+}
+.side .brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.compact .brandRow {
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
 }
 .side:not(.compact) :is(#back, #details) {
   align-self: flex-start;
@@ -992,15 +1004,15 @@ body.side[data-edge="right"] {
   inset: 0 0 0 auto;
 }
 .side #home {
-  margin: 0 auto 6px;
-  gap: 8px;
-  font-size: 15px;
+  margin: 0;
+  gap: 6px;
+  font-size: 14px;
 }
 .side #home img {
-  width: 104px;
+  width: 96px;
 }
 .side #home span {
-  padding-left: 8px;
+  padding-left: 6px;
 }
 .side :is(#viewing, #writing),
 .side #writing .right {
@@ -1035,20 +1047,15 @@ body.side[data-edge="right"] {
   display: grid;
   place-items: center;
   flex: none;
-  align-self: flex-end;
-  width: 38px;
-  height: 32px;
-  margin-top: -8px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border-radius: 12px;
   color: var(--muted);
-  background-color: var(--ice);
-  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 10px;
 }
-#fold:hover {
-  background-color: #e7f1ff;
+#fold:is(:hover, :focus-visible) {
+  background-color: #eaf2ff;
   color: var(--blue);
-  box-shadow: inset 0 0 0 1px #c3dafb;
 }
 #fold svg {
   transition: transform 0.32s var(--ease);
@@ -1107,9 +1114,6 @@ body.side[data-edge="right"] {
 }
 .compact #back:before {
   content: none;
-}
-.compact #fold {
-  align-self: center;
 }
 
 .compact #writing,
@@ -1209,14 +1213,11 @@ body.side[data-edge="right"] {
     gap: 8px;
     padding-block: 10px;
   }
-  .side #fold {
-    margin-top: -3px;
-  }
+
   .compact #bar {
     gap: 6px;
     padding: 6px 2px;
   }
-  .compact #home,
   .compact #back {
     display: none;
   }
@@ -1233,7 +1234,7 @@ body.side[data-edge="right"] {
   .side:not(.compact) #bar {
     padding-inline: 12px;
   }
-  .side:not(.compact) #home {
+  .side .brandRow {
     margin-bottom: 0;
   }
 }
